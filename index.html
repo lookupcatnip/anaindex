@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Anastasia Index</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'VT323', monospace;
+            font-size: 28px;
+            padding: 40px;
+            margin: 0;
+            line-height: 1.5;
+            position: relative;
+            overflow-x: hidden;
+        }
+        h1 {
+            font-weight: normal;
+            font-size: 40px;
+            margin-bottom: 30px;
+            color: #ffffff;
+            text-transform: uppercase;
+        }
+        ul {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+        }
+        li {
+            margin-bottom: 12px;
+        }
+        .defeated {
+            color: #ff3333; /* Red text */
+        }
+        .alive {
+            color: #33ff33; /* Green text */
+        }
+        .loading {
+            color: #ffff33; /* Yellow text */
+        }
+        .subtext {
+            color: #555555;
+            font-size: 22px;
+            margin-left: 10px;
+        }
+        
+        /* New Styles for Video and Layout */
+        #bg-video {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 50vw;
+            height: 100vh;
+            object-fit: cover;
+            opacity: 0.4;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .content-wrapper {
+            position: relative;
+            z-index: 1;
+            width: 50%; /* Keeps text on the left away from the video focus */
+        }
+        
+        /* Buy Button Styles */
+        .buy-btn {
+            display: inline-block;
+            margin-top: 30px;
+            padding: 10px 20px;
+            background-color: #33ff33;
+            color: #000000;
+            text-decoration: none;
+            font-size: 28px;
+            text-transform: uppercase;
+            border: 2px solid #33ff33;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .buy-btn:hover {
+            background-color: #000000;
+            color: #33ff33;
+        }
+    </style>
+</head>
+<body>
+
+    <video id="bg-video" autoplay loop muted playsinline>
+        <source src="https://github.com/lookupcatnip/dreamterminalpreview/raw/refs/heads/main/cggintro.mp4" type="video/mp4">
+    </video>
+
+    <div class="content-wrapper">
+        <h1>The Anastasia Index</h1>
+        <div id="cgg-status" class="loading">> Fetching live CGG intelligence...</div>
+        <br>
+        <ul id="nft-list">
+            <li class="loading">> Establishing connection to Solana mainnet...</li>
+        </ul>
+        
+        <a href="https://www.tensor.trade/trade/cyber_gulag_gang" target="_blank" class="buy-btn">> Buy CGG</a>
+    </div>
+
+    <script>
+        // Target collections, Magic Eden API symbols, and fallback data
+        const collections = [
+            { name: "SMB Gen2", symbol: "solana_monkey_business", fallback: 15.17 },
+            { name: "Claynosaurz", symbol: "claynosaurz", fallback: 13.72 },
+            { name: "Tensorians", symbol: "tensorians", fallback: 20.10 }, // Newly added
+            { name: "Mad Lads", symbol: "mad_lads", fallback: 8.98 },
+            { name: "Gamba Dogs", symbol: "gamba_dogs", fallback: 4.94 },
+            { name: "DeGods", symbol: "degods", fallback: 4.91 },
+            { name: "Famous Fox Federation", symbol: "famous_fox_federation", fallback: 4.19 },
+            { name: "y00ts", symbol: "y00ts", fallback: 1.05 },
+            { name: "Retardio Cousins", symbol: "retardio_cousins", fallback: 0.93 },
+            { name: "MidEvil", symbol: "midevil", fallback: 0.89 },
+            { name: "Frogana", symbol: "frogana", fallback: 0.62 },
+            { name: "Doopies", symbol: "doopies", fallback: 0.36 }, // Newly added
+            { name: "Collector Crypt", symbol: "collector_crypt", fallback: 0.13 },
+            { name: "Nub", symbol: "nub", fallback: 0.07 } // Newly added
+        ];
+
+        const LAMPORTS_PER_SOL = 1000000000;
+
+        // Fetch live floor price
+        async function fetchFloorPrice(symbol, fallbackPrice) {
+            try {
+                // Using an open CORS proxy to prevent browser security blocks on local HTML files
+                const meEndpoint = `https://api-mainnet.magiceden.dev/v2/collections/${symbol}/stats`;
+                const url = `https://api.allorigins.win/raw?url=${encodeURIComponent(meEndpoint)}`;
+                
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("API Error");
+                
+                const data = await response.json();
+                if (data && data.floorPrice) {
+                    return data.floorPrice / LAMPORTS_PER_SOL;
+                }
+                return fallbackPrice;
+            } catch (error) {
+                console.warn(`Connection failed for ${symbol}. Using fallback data.`);
+                return fallbackPrice;
+            }
+        }
+
+        async function init() {
+            const listContainer = document.getElementById('nft-list');
+            const cggStatus = document.getElementById('cgg-status');
+
+            // 1. Fetch CGG Floor first (using 1.00 as a fallback if the network blocks the call)
+            let cggFloor = await fetchFloorPrice('cyber_gulag_gang', 1.00); 
+            cggStatus.innerHTML = `> CURRENT CGG FLOOR: ${cggFloor.toFixed(2)} SOL`;
+            cggStatus.className = 'alive';
+
+            // 2. Fetch all other floors simultaneously
+            const fetchPromises = collections.map(async (col) => {
+                const liveFloor = await fetchFloorPrice(col.symbol, col.fallback);
+                return {
+                    name: col.name,
+                    floor: liveFloor
+                };
+            });
+
+            const results = await Promise.all(fetchPromises);
+
+            // 3. Sort by floor price (highest to lowest)
+            results.sort((a, b) => b.floor - a.floor);
+
+            // 4. Render the purely text-based list
+            listContainer.innerHTML = '';
+            
+            results.forEach(col => {
+                const li = document.createElement('li');
+                
+                if (cggFloor > col.floor) {
+                    // Defeated formatting
+                    li.innerHTML = `<span class="defeated">${col.name} has been defeated</span> <span class="subtext">[${col.floor.toFixed(2)} SOL]</span>`;
+                } else {
+                    // Alive/Multiplier formatting
+                    const ratio = (col.floor / cggFloor).toFixed(2);
+                    li.innerHTML = `<span class="alive">${col.name} is worth ${ratio}x Anastasia</span> <span class="subtext">[${col.floor.toFixed(2)} SOL]</span>`;
+                }
+                
+                listContainer.appendChild(li);
+            });
+        }
+
+        // Initialize script
+        init();
+    </script>
+</body>
+</html>
